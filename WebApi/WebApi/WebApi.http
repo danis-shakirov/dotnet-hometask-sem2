@@ -1,0 +1,10 @@
+POST http://localhost:5039/email/send
+Content-Type: application/json
+
+{
+  "recipients": [
+    {"email": "to@example.com", "name": "Иван"}
+  ],
+  "subject": "Привет!",
+  "body": "<p>Это тестовое письмо.</p>"
+}
