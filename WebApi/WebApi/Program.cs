@@ -1,4 +1,7 @@
 using EmailNotifications;
+using Microsoft.EntityFrameworkCore;
+using WebApi;
+using WebApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -7,9 +10,24 @@ builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, relo
 builder.Services.AddOpenApi();
 builder.Services.AddEmailNotifications(builder.Configuration);
 
+builder.Services.AddDbContext<AppDbContext>(opt =>
+    opt.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddStackExchangeRedisCache(opt =>
+    opt.Configuration = builder.Configuration.GetConnectionString("Redis"));
+
+builder.Services.AddTransient<CacheService>();
+builder.Services.AddTransient<UserService>();
+
 var app = builder.Build();
 
-app.UseHttpsRedirection();
+using (var scope = app.Services.CreateScope())
+{
+    var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await ctx.Database.EnsureCreatedAsync();
+}
+
+app.MapOpenApi();
 
 // POST /email/send
 app.MapPost("/email/send", async (
@@ -28,6 +46,13 @@ app.MapPost("/email/send", async (
 
     await emailService.SendBulkAsync(messages, ct);
     return Results.Ok(new { sent = request.Recipients.Count });
+});
+
+// GET /users/{id}
+app.MapGet("/users/{id:int}", async (int id, UserService userService, CancellationToken ct) =>
+{
+    var user = await userService.GetByIdAsync(id, ct);
+    return user is null ? Results.NotFound() : Results.Ok(user);
 });
 
 app.Run();

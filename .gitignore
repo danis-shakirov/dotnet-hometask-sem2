@@ -352,5 +352,6 @@ MigrationBackup/
 # Ignore configuration file with API keys
 appsettings.Secrets.json
 appsettings.Local.json
+.env
 
 .idea/
